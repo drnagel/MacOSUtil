@@ -114,6 +114,11 @@ final class AppModel {
         return Set(apps.catalog?.allApps.map(\.id) ?? file?.allApps.map(\.id) ?? [])
     }
 
+    /// «Volver a comprobar» (botón, ⌘R y F5): ajustes, apps, arranque, energía y estado del Mac.
+    func refreshAll() {
+        refresh(); apps.refresh(); startup.refresh(); power.refresh(); health.refresh()
+    }
+
     func refresh() {
         guard let catalog else { statuses = [:]; return }
         var s: [String: TweakStatus] = [:]

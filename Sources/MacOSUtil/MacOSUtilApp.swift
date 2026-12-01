@@ -40,7 +40,7 @@ struct MacOSUtilApp: App {
                 Button("Reaplicar última configuración") { app.reapplyLast() }
             }
             CommandMenu("Ajustes") {
-                Button("Volver a comprobar") { app.refresh(); app.apps.refresh(); app.startup.refresh(); app.power.refresh(); app.health.refresh() }.keyboardShortcut("r", modifiers: .command)
+                Button("Volver a comprobar") { app.refreshAll() }.keyboardShortcut("r", modifiers: .command)
                 Button("Recargar catálogo") { app.load(); app.apps.load(); app.apps.refresh() }.keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Buscar actualizaciones del catálogo…") { app.checkCatalogUpdate() }
                 Divider()
@@ -65,7 +65,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         Task { @MainActor in MonitorModel.shared.start() }
+        // F5 también vuelve a comprobar, como en Windows. Un menú solo admite un atajo (⌘R), así que se escucha aquí.
+        // Sin Fn pulsado, F5 solo llega si en Ajustes de Teclado se usan F1, F2… como teclas de función estándar.
+        f5Monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard event.keyCode == 96, mods.isEmpty
+            else { return event }
+            MainActor.assumeIsolated { AppModel.shared.refreshAll() }
+            return nil
+        }
     }
+
+    private var f5Monitor: Any?
 
     /// Con el widget en la barra de menús, cerrar la ventana no cierra la app: se vuelve a abrir desde el widget.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

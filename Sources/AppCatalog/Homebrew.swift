@@ -71,7 +71,7 @@ public enum Homebrew {
 
     public static func upgrade(_ token: String, onLine: (@Sendable (String) -> Void)? = nil) async -> RunResult {
         guard isValidToken(token) else { return RunResult(status: -1, output: L("Token no válido")) }
-        return await run(["upgrade", "--cask", token], onLine: onLine)
+        return await run(["upgrade", "--cask", "--greedy-auto-updates", token], onLine: onLine)
     }
 
     public static func uninstall(_ token: String, onLine: (@Sendable (String) -> Void)? = nil) async -> RunResult {
@@ -128,7 +128,8 @@ public enum Homebrew {
                                      outdated: c["outdated"] as? Bool ?? false,
                                      appPaths: appPaths,
                                      needsAdmin: needsAdmin,
-                                     minMacOS: minMacOS(c["depends_on"]))
+                                     minMacOS: minMacOS(c["depends_on"]),
+                                     autoUpdates: c["auto_updates"] as? Bool ?? false)
         }
         return result
     }
@@ -138,7 +139,13 @@ public enum Homebrew {
         switch entry.source {
         case .cask(let token):
             guard let i = info[token] else { return .unavailable }
-            if let v = i.installed { return .brew(version: v, outdated: i.outdated) }
+            if let v = i.installed {
+                // Si la app se actualiza sola, lo que cuenta es la versión de la .app, no la que anotó Homebrew.
+                if i.autoUpdates, let path = findApp(entry, known: i.appPaths), let real = bundleVersion(at: path) {
+                    return .brew(version: real, outdated: isOlder(real, than: i.version))
+                }
+                return .brew(version: v, outdated: i.outdated)
+            }
             if let p = findApp(entry, known: i.appPaths) { return .manual(path: p) }
             return .notInstalled
         case .appStore:
@@ -146,6 +153,27 @@ public enum Homebrew {
         case nil:
             return .unavailable
         }
+    }
+
+    static func bundleVersion(at path: String) -> String? {
+        let info = Bundle(path: path)?.infoDictionary
+        return (info?["CFBundleShortVersionString"] as? String) ?? (info?["CFBundleVersion"] as? String)
+    }
+
+    /// `a` es más antigua que la versión del cask `b` (sin lo que va tras la coma, p. ej. «1.2,345»).
+    /// Solo compara versiones de números y puntos: con otros formatos no se puede saber y se da por al día.
+    public static func isOlder(_ a: String, than b: String) -> Bool {
+        func parts(_ v: String) -> [Int]? {
+            let core = v.split(separator: ",").first.map(String.init) ?? v
+            let p = core.split(separator: ".").map { Int($0) }
+            return p.isEmpty || p.contains(nil) ? nil : p.compactMap { $0 }
+        }
+        guard let x = parts(a), let y = parts(b) else { return false }
+        for i in 0..<max(x.count, y.count) {
+            let l = i < x.count ? x[i] : 0, r = i < y.count ? y[i] : 0
+            if l != r { return l < r }
+        }
+        return false
     }
 
     /// Busca la .app en /Applications y ~/Applications: primero las rutas que declara el cask y luego
@@ -180,15 +208,22 @@ public enum Homebrew {
             .appendingPathComponent("MacOSUtil", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("brew-\(UUID().uuidString.prefix(8)).command")
-        var lines = ["#!/bin/zsh", "clear", "echo '\(title.replacingOccurrences(of: "'", with: ""))'", "echo"]
+        var lines = ["#!/bin/zsh", "clear", "echo '\(title.replacingOccurrences(of: "'", with: ""))'", "echo", "failed=0"]
         for args in commands {
             // Solo tokens validados, subcomandos fijos y opciones; aun así cada argumento va entre comillas simples
             // (p. ej. `--appdir=` lleva una ruta que puede tener espacios).
             guard args.allSatisfy({ isValidToken($0) || $0.hasPrefix("--") || ["install", "upgrade", "uninstall"].contains($0) })
             else { return false }
-            lines.append(([brew] + args).map(shellQuote).joined(separator: " "))
+            // Si una orden falla se sigue con las demás, pero al final se avisa: si no, «Terminado» parecía un éxito.
+            lines.append(([brew] + args).map(shellQuote).joined(separator: " ") + " || failed=1")
         }
-        lines += ["echo", "echo " + shellQuote(L("Terminado. Vuelve a MacOSUtil y pulsa «Volver a comprobar».")), "read -k1 " + shellQuote("?" + L("Pulsa una tecla para cerrar…")),
+        lines += ["echo",
+                  "if (( failed )); then",
+                  "  print -P " + shellQuote("%F{red}%B" + L("Homebrew no pudo completar alguna de las órdenes. Revisa el error de arriba: no se ha cambiado lo que falló.").replacingOccurrences(of: "%", with: "%%") + "%b%f"),
+                  "else",
+                  "  echo " + shellQuote(L("Terminado. Vuelve a MacOSUtil y pulsa «Volver a comprobar».")),
+                  "fi",
+                  "read -k1 " + shellQuote("?" + L("Pulsa una tecla para cerrar…")),
                   "rm -f \"$0\""]
         do {
             try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)

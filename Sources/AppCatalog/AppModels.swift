@@ -100,11 +100,15 @@ public struct CaskInfo: Sendable, Equatable {
     public let needsAdmin: Bool
     /// Versión mayor mínima de macOS que pide el cask (`depends_on.macos >= …`), si la declara.
     public let minMacOS: Int?
+    /// La app se actualiza sola (`auto_updates`): Homebrew no sigue su versión, así que la que anota se queda vieja
+    /// y nunca la marca como desactualizada. Para estas se mira la versión real de la .app.
+    public let autoUpdates: Bool
 
     public init(token: String, version: String, installed: String?, outdated: Bool, appPaths: [String], needsAdmin: Bool,
-                minMacOS: Int? = nil) {
+                minMacOS: Int? = nil, autoUpdates: Bool = false) {
         self.token = token; self.version = version; self.installed = installed
         self.outdated = outdated; self.appPaths = appPaths; self.needsAdmin = needsAdmin; self.minMacOS = minMacOS
+        self.autoUpdates = autoUpdates
     }
 
     /// Este Mac tiene una versión de macOS más antigua que la que pide el cask.

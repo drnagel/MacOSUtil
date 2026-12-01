@@ -24,6 +24,21 @@ struct AppsView: View {
             if let error = model.loadError {
                 Section { Text(error).foregroundStyle(.red) }
             }
+            if model.brewInstalled {
+                Section {
+                    HStack {
+                        if model.isChecking {
+                            ProgressView().controlSize(.small)
+                            Text("Comprobando apps y actualizaciones…").foregroundStyle(.secondary)
+                        } else if let date = model.lastChecked {
+                            Label("\(model.installedCount) instaladas · comprobado a las \(date.formatted(date: .omitted, time: .shortened))",
+                                  systemImage: "checkmark.circle")
+                        }
+                        Spacer()
+                        Button("Volver a comprobar") { model.refresh() }.disabled(model.isChecking || model.isRunning)
+                    }
+                }
+            }
             if !model.outdated.isEmpty {
                 Section {
                     HStack {

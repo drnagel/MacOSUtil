@@ -39,6 +39,9 @@ final class AppsModel {
 
     func status(_ a: AppEntry) -> AppStatus { statuses[a.id] ?? .unknown }
 
+    /// Cuándo se consultó Homebrew por última vez (se muestra junto al botón «Volver a comprobar»).
+    private(set) var lastChecked: Date?
+
     func needsAdmin(_ a: AppEntry) -> Bool { a.cask.flatMap { info[$0]?.needsAdmin } ?? false }
 
     func latestVersion(_ a: AppEntry) -> String? { a.cask.flatMap { info[$0]?.version } }
@@ -87,6 +90,7 @@ final class AppsModel {
         }
         statuses = s
         selected = selected.filter { id in s[id] == .notInstalled }
+        lastChecked = Date()
         isChecking = false
     }
 
@@ -114,7 +118,7 @@ final class AppsModel {
         let list = apps.filter { $0.cask != nil }
         let admin = list.filter { needsAdmin($0) }
         if !admin.isEmpty {
-            Homebrew.openInTerminal(admin.compactMap(\.cask).map { ["upgrade", "--cask", $0] },
+            Homebrew.openInTerminal(admin.compactMap(\.cask).map { ["upgrade", "--cask", "--greedy-auto-updates", $0] },
                                     title: L("MacOSUtil: actualizando \(admin.map(\.name).joined(separator: ", "))"))
         }
         let direct = list.filter { !needsAdmin($0) }

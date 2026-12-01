@@ -43,8 +43,8 @@ struct RootView: View {
                     .help("Asistente de configuración: perfiles de ajustes y apps")
             }
             ToolbarItem {
-                Button { app.refresh(); app.apps.refresh(); app.startup.refresh(); app.power.refresh(); app.health.refresh() } label: { Label("Volver a comprobar", systemImage: "arrow.clockwise") }
-                    .help("Vuelve a leer el estado actual de cada ajuste (⌘R)")
+                Button { app.refreshAll() } label: { Label("Volver a comprobar", systemImage: "arrow.clockwise") }
+                    .help("Volver a comprobar: ajustes, apps y actualizaciones, arranque, energía y estado del Mac (⌘R o F5)")
             }
             ToolbarItem {
                 Button { confirmRevertAll = true } label: {

@@ -316,6 +316,10 @@ enum SelfTest {
         check(CaskInfo(token: "x", version: "1", installed: nil, outdated: false, appPaths: [], needsAdmin: false, minMacOS: 30).isTooNew(forMajor: 27)
               && !CaskInfo(token: "x", version: "1", installed: nil, outdated: false, appPaths: [], needsAdmin: false, minMacOS: 14).isTooNew(forMajor: 27),
               "apps: detecta si piden un macOS más nuevo")
+        check(Homebrew.isOlder("16.3.0", than: "17.0.0") && !Homebrew.isOlder("17.0.0", than: "17.0.0")
+              && !Homebrew.isOlder("17.0.1", than: "17.0.0") && Homebrew.isOlder("4.5", than: "4.5.1,123")
+              && !Homebrew.isOlder("0.2025.08.17.06", than: "0.2025.08.17.08.stable_05"),
+              "apps: compara versiones y no adivina formatos raros")
         let catDir = dir
         let catProblems = CatalogBundle.validate(dir: catDir)
         check(catProblems.isEmpty, "catálogo completo y traducido (en/es)" + (catProblems.isEmpty ? "" : ": " + catProblems.prefix(3).joined(separator: " · ")))
