@@ -163,6 +163,12 @@
           "description": { "en": "Shows everything that runs at startup, to spot unwanted software.", "es": "Muestra todo lo que se ejecuta al arrancar el Mac, para detectar software no deseado." }
         },
         {
+          "name": "Macs Fan Control",
+          "cask": "macs-fan-control",
+          "description": { "en": "Shows fan speeds and temperatures, and lets you set a fixed speed or one that rises with a sensor's temperature.", "es": "Muestra la velocidad de los ventiladores y las temperaturas, y deja fijar una velocidad o que suba según la temperatura de un sensor." },
+          "homepage": "https://crystalidea.com/macs-fan-control"
+        },
+        {
           "name": "BlockBlock",
           "cask": "blockblock",
           "description": { "en": "Alerts you when something tries to install itself to launch automatically.", "es": "Avisa cuando algo intenta instalarse para arrancar solo." }
