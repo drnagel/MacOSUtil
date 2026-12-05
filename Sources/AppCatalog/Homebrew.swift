@@ -32,6 +32,8 @@ public enum Homebrew {
         public let status: Int32
         public let output: String
         public var ok: Bool { status == 0 }
+
+        public init(status: Int32, output: String) { self.status = status; self.output = output }
     }
 
     /// Ejecuta `brew <args>` y va pasando cada línea de salida a `onLine`.
@@ -150,13 +152,22 @@ public enum Homebrew {
             return .notInstalled
         case .appStore:
             return findApp(entry, known: []).map { .manual(path: $0) } ?? .notInstalled
+        case .github:
+            return .unknown  // Lo calcula `githubStatus`, que necesita la última release.
         case nil:
             return .unavailable
         }
     }
 
+    /// Lee el Info.plist de una .app directamente del disco. `Bundle(path:)` no sirve aquí: guarda en memoria la
+    /// primera lectura de cada ruta y, tras actualizar la app, seguiría devolviendo la versión anterior.
+    public static func infoPlist(at path: String) -> [String: Any]? {
+        guard let data = FileManager.default.contents(atPath: path + "/Contents/Info.plist") else { return nil }
+        return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+    }
+
     static func bundleVersion(at path: String) -> String? {
-        let info = Bundle(path: path)?.infoDictionary
+        let info = infoPlist(at: path)
         return (info?["CFBundleShortVersionString"] as? String) ?? (info?["CFBundleVersion"] as? String)
     }
 
@@ -174,6 +185,15 @@ public enum Homebrew {
             if l != r { return l < r }
         }
         return false
+    }
+
+    /// Estado de una app de GitHub: la versión de su .app frente a la última release (nil si no hay o GitHub no respondió).
+    public static func githubStatus(of entry: AppEntry, release: GitHubRelease?) -> AppStatus {
+        if let path = findApp(entry, known: []) {
+            let v = bundleVersion(at: path) ?? "?"
+            return .github(version: v, outdated: release.map { isOlder(v, than: $0.version) } ?? false)
+        }
+        return release == nil ? .noRelease : .notInstalled
     }
 
     /// Busca la .app en /Applications y ~/Applications: primero las rutas que declara el cask y luego

@@ -24,7 +24,8 @@ public struct AppCategory: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// Una app del catálogo. Se instala con Homebrew (`cask`) o se abre su página en la App Store (`appStore`).
+/// Una app del catálogo. Se instala con Homebrew (`cask`), desde las releases de un repositorio de GitHub (`github`)
+/// o se abre su página en la App Store (`appStore`).
 public struct AppEntry: Codable, Identifiable, Hashable, Sendable {
     public let name: String
     public let description: String
@@ -32,12 +33,16 @@ public struct AppEntry: Codable, Identifiable, Hashable, Sendable {
     public let cask: String?
     /// Id numérico de la Mac App Store (p. ej. "937984704").
     public let appStore: String?
-    /// Nombre del .app en /Applications. Solo hace falta para apps de la App Store;
+    /// Repositorio de GitHub «dueño/nombre» cuyas releases publican la app en un .zip (p. ej. "drnagel/DiskInfoMac").
+    public let github: String?
+    /// Identificador del bundle que debe tener la app descargada de GitHub; si no coincide, no se instala.
+    public let bundleId: String?
+    /// Nombre del .app en /Applications. Hace falta para apps de la App Store y de GitHub;
     /// para casks se obtiene de Homebrew.
     public let appName: String?
     public let homepage: String?
 
-    enum CodingKeys: String, CodingKey { case name, description, cask, appStore, appName, homepage }
+    enum CodingKeys: String, CodingKey { case name, description, cask, appStore, github, bundleId, appName, homepage }
 
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -45,19 +50,26 @@ public struct AppEntry: Codable, Identifiable, Hashable, Sendable {
         description = try c.decodeLocalized(forKey: .description)
         cask = try c.decodeIfPresent(String.self, forKey: .cask)
         appStore = try c.decodeIfPresent(String.self, forKey: .appStore)
+        github = try c.decodeIfPresent(String.self, forKey: .github)
+        bundleId = try c.decodeIfPresent(String.self, forKey: .bundleId)
         appName = try c.decodeIfPresent(String.self, forKey: .appName)
         homepage = try c.decodeIfPresent(String.self, forKey: .homepage)
     }
 
-    public var id: String { cask ?? "mas-\(appStore ?? name)" }
+    public var id: String { cask ?? github.map { "gh-\($0)" } ?? "mas-\(appStore ?? name)" }
+
+    /// Se instala desde MacOSUtil (Homebrew o GitHub), no solo se abre en la App Store.
+    public var isInstallable: Bool { cask != nil || github != nil }
 
     public enum Source: Hashable, Sendable {
         case cask(String)
+        case github(String)
         case appStore(String)
     }
 
     public var source: Source? {
         if let cask { return .cask(cask) }
+        if let github { return .github(github) }
         if let appStore { return .appStore(appStore) }
         return nil
     }
@@ -74,6 +86,10 @@ public enum AppStatus: Equatable, Sendable {
     case brew(version: String, outdated: Bool)
     /// La app existe en /Applications pero no la instaló Homebrew (a mano o desde la App Store).
     case manual(path: String)
+    /// App de GitHub instalada en /Applications, con su versión y si hay una release más nueva.
+    case github(version: String, outdated: Bool)
+    /// App de GitHub sin ninguna release publicada (o GitHub no respondió), y no instalada.
+    case noRelease
     /// Homebrew no conoce el cask (renombrado o eliminado).
     case unavailable
     /// Todavía no se ha consultado.
@@ -81,7 +97,7 @@ public enum AppStatus: Equatable, Sendable {
 
     public var isInstalled: Bool {
         switch self {
-        case .brew, .manual: true
+        case .brew, .manual, .github: true
         default: false
         }
     }
@@ -151,8 +167,13 @@ public extension AppCatalogFile {
         for c in categories {
             if c.apps.isEmpty { problems.append(L("\(c.id): categoría vacía")) }
             for a in c.apps {
-                if a.source == nil { problems.append(L("\(a.name): falta «cask» o «appStore»")) }
-                if a.cask != nil && a.appStore != nil { problems.append(L("\(a.name): usa solo «cask» o «appStore»")) }
+                let sources = [a.cask, a.github, a.appStore].compactMap { $0 }.count
+                if sources == 0 { problems.append(L("\(a.name): falta «cask», «github» o «appStore»")) }
+                if sources > 1 { problems.append(L("\(a.name): usa solo una de «cask», «github» o «appStore»")) }
+                if let g = a.github, !GitHubRelease.isValidRepo(g) { problems.append(L("\(a.name): repositorio de GitHub no válido «\(g)»")) }
+                if a.github != nil && (a.appName == nil || a.bundleId == nil) {
+                    problems.append(L("\(a.name): las apps de GitHub necesitan «appName» y «bundleId»"))
+                }
                 if let t = a.cask, !Homebrew.isValidToken(t) { problems.append(L("\(a.name): token de cask no válido «\(t)»")) }
                 if let s = a.appStore, Int(s) == nil { problems.append(L("\(a.name): id de App Store no numérico")) }
                 if a.appStore != nil && a.appName == nil { problems.append(L("\(a.name): las apps de App Store necesitan «appName»")) }

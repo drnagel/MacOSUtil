@@ -1,4 +1,5 @@
 import AppKit
+import AppCatalog
 
 /// Enlace con DiskTree (~/ClaudeCode/DiskTreeMac), que se encarga de todo lo relacionado con el espacio en disco.
 /// Usa los enlaces `disktree://` para abrirla en una pestaña o carpeta concreta.
@@ -37,7 +38,7 @@ enum DiskTreeLink {
 
     /// `true` si la DiskTree instalada declara el esquema `disktree://` en su Info.plist.
     static func supportsLinks(_ app: URL? = appURL) -> Bool {
-        guard let app, let info = Bundle(url: app)?.infoDictionary,
+        guard let app, let info = Homebrew.infoPlist(at: app.path),
               let types = info["CFBundleURLTypes"] as? [[String: Any]] else { return false }
         return types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains(scheme) ?? false }
     }

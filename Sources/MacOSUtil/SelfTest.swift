@@ -136,6 +136,8 @@ enum SelfTest {
                             $0.mode == .adopt ? " → se puede adoptar" : " → pasar a Homebrew sustituye \($0.localVersion ?? "?") por \($0.caskVersion)"
                                 + ($0.appDir != nil ? " (en \(($0.appDir! as NSString).abbreviatingWithTildeInPath))" : "")
                         } ?? "")
+                    case .github(let v, let outdated): "github \(v)\(outdated ? " (desactualizada)" : "")"
+                    case .noRelease: "sin release en GitHub"
                     case .notInstalled: "—"
                     case .unavailable: "NO DISPONIBLE"
                     case .unknown: "?"
@@ -320,6 +322,26 @@ enum SelfTest {
               && !Homebrew.isOlder("17.0.1", than: "17.0.0") && Homebrew.isOlder("4.5", than: "4.5.1,123")
               && !Homebrew.isOlder("0.2025.08.17.06", than: "0.2025.08.17.08.stable_05"),
               "apps: compara versiones y no adivina formatos raros")
+        let releaseJSON = #"{"tag_name":"v0.3.0","html_url":"https://github.com/o/r/releases/tag/v0.3.0","assets":[{"name":"notes.txt","browser_download_url":"https://github.com/o/r/releases/download/v0.3.0/notes.txt"},{"name":"App-0.3.0.zip","browser_download_url":"https://github.com/o/r/releases/download/v0.3.0/App-0.3.0.zip","digest":"sha256:ABCD"}]}"#
+        let rel = try? GitHubRelease.parse(Data(releaseJSON.utf8))
+        check(rel?.version == "0.3.0" && rel?.assetName == "App-0.3.0.zip" && rel?.sha256 == "abcd"
+              && GitHubRelease.isValidRepo("drnagel/DiskInfoMac") && !GitHubRelease.isValidRepo("a/b/c") && !GitHubRelease.isValidRepo("../x"),
+              "apps de GitHub: lee la última release y valida el repositorio")
+        // Leer la versión de una .app debe ver los cambios en disco (Bundle(path:) se queda con la primera lectura).
+        let fakeApp = FileManager.default.temporaryDirectory.appendingPathComponent("MacOSUtil-selftest-\(UUID().uuidString).app")
+        func writeVersion(_ v: String) {
+            try? FileManager.default.createDirectory(at: fakeApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+            let plist = try? PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString": v], format: .xml, options: 0)
+            FileManager.default.createFile(atPath: fakeApp.path + "/Contents/Info.plist", contents: plist)
+        }
+        writeVersion("0.2.0")
+        let before = Homebrew.infoPlist(at: fakeApp.path)?["CFBundleShortVersionString"] as? String
+        writeVersion("0.3.0")
+        let after = Homebrew.infoPlist(at: fakeApp.path)?["CFBundleShortVersionString"] as? String
+        try? FileManager.default.removeItem(at: fakeApp)
+        check(before == "0.2.0" && after == "0.3.0", "apps: la versión instalada se relee tras actualizar")
+        let foreignJSON = #"{"tag_name":"v1","assets":[{"name":"a.zip","browser_download_url":"https://evil.example/a.zip"}]}"#
+        check((try? GitHubRelease.parse(Data(foreignJSON.utf8))) == nil, "apps de GitHub: rechaza descargas fuera de GitHub")
         let catDir = dir
         let catProblems = CatalogBundle.validate(dir: catDir)
         check(catProblems.isEmpty, "catálogo completo y traducido (en/es)" + (catProblems.isEmpty ? "" : ": " + catProblems.prefix(3).joined(separator: " · ")))

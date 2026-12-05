@@ -118,7 +118,7 @@ struct AppRow: View {
         let model = root.apps
         let status = model.status(app)
         HStack(alignment: .top, spacing: 10) {
-            if app.cask != nil {
+            if app.isInstallable {
                 Toggle("", isOn: Binding(get: { model.selected.contains(app.id) }, set: { _ in model.toggle(app) }))
                     .toggleStyle(.checkbox)
                     .labelsHidden()
@@ -134,6 +134,7 @@ struct AppRow: View {
                     if model.needsAdmin(app) { Tag(text: L("Pide contraseña"), color: .secondary) }
                     if let v = model.requiredMacOS(app) { Tag(text: L("Requiere macOS \(v) o posterior"), color: .red) }
                     if app.appStore != nil { Tag(text: "App Store", color: .blue) }
+                    if app.github != nil { Tag(text: "GitHub", color: .purple) }
                 }
                 Text(app.description).font(.uiCallout).foregroundStyle(.secondary)
             }
@@ -153,7 +154,11 @@ struct AppRow: View {
         .confirmationDialog("¿Desinstalar \(app.name)?", isPresented: $confirmUninstall) {
             Button("Desinstalar", role: .destructive) { model.uninstall(app) }
         } message: {
-            Text("Homebrew borra la app de /Applications. Sus preferencias y datos se conservan.")
+            if app.github != nil {
+                Text("La app va a la Papelera, así que se puede recuperar. Sus preferencias y datos se conservan.")
+            } else {
+                Text("Homebrew borra la app de /Applications. Sus preferencias y datos se conservan.")
+            }
         }
     }
 
@@ -165,6 +170,11 @@ struct AppRow: View {
             case .brew(_, let outdated):
                 if outdated {
                     Button("Actualizar") { model.upgrade([app]) }.disabled(model.isRunning)
+                }
+                Button("Desinstalar") { confirmUninstall = true }.disabled(model.isRunning)
+            case .github(_, let outdated):
+                if outdated, let r = model.release(app) {
+                    Button("Actualizar a la \(r.version)") { model.upgrade([app]) }.disabled(model.isRunning)
                 }
                 Button("Desinstalar") { confirmUninstall = true }.disabled(model.isRunning)
             case .manual(let path):
@@ -191,6 +201,10 @@ struct StatusTag: View {
             Tag(text: outdated ? L("Actualización disponible") : L("Instalada · \(v)"), color: outdated ? .orange : .green)
         case .manual:
             Tag(text: L("Instalada fuera de Homebrew"), color: .teal)
+        case .github(let v, let outdated):
+            Tag(text: outdated ? L("Actualización disponible · tienes la \(v)") : L("Instalada · \(v)"), color: outdated ? .orange : .green)
+        case .noRelease:
+            Tag(text: L("Sin versión publicada"), color: .secondary)
         case .unavailable:
             Tag(text: L("No disponible en Homebrew"), color: .red)
         case .notInstalled, .unknown:

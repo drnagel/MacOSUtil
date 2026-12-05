@@ -49,12 +49,24 @@ final class AppsModel {
     var installedCount: Int { statuses.values.filter(\.isInstalled).count }
 
     var outdated: [AppEntry] {
-        (catalog?.allApps ?? []).filter { if case .brew(_, true) = status($0) { true } else { false } }
+        (catalog?.allApps ?? []).filter {
+            switch status($0) {
+            case .brew(_, true), .github(_, true): true
+            default: false
+            }
+        }
     }
 
     func canSelect(_ a: AppEntry) -> Bool {
-        a.cask != nil && status(a) == .notInstalled && brewInstalled && !isRunning && requiredMacOS(a) == nil
+        a.isInstallable && status(a) == .notInstalled && (a.github != nil || brewInstalled) && !isRunning && requiredMacOS(a) == nil
     }
+
+    /// Última release de cada app de GitHub (por id), de la última comprobación.
+    private(set) var releases: [String: GitHubRelease] = [:]
+    /// Por qué no hay release de una app de GitHub (sin publicar, sin red…), para mostrarlo.
+    private(set) var releaseErrors: [String: String] = [:]
+
+    func release(_ a: AppEntry) -> GitHubRelease? { releases[a.id] }
 
     /// Versión mayor de macOS que pide la app si este Mac no la cumple; nil si es compatible o no se sabe.
     func requiredMacOS(_ a: AppEntry) -> Int? {
@@ -79,9 +91,31 @@ final class AppsModel {
         let tokens = catalog.allApps.compactMap(\.cask)
         let info = brewInstalled ? await Homebrew.info(tokens) : [:]
         self.info = info
+        // Releases de GitHub, todas a la vez.
+        let ghApps = catalog.allApps.filter { $0.github != nil }
+        var rel: [String: GitHubRelease] = [:]
+        var relErrors: [String: String] = [:]
+        await withTaskGroup(of: (String, Result<GitHubRelease, Error>).self) { group in
+            for a in ghApps {
+                let (id, repo) = (a.id, a.github!)
+                group.addTask {
+                    do { return (id, .success(try await GitHubRelease.latest(repo: repo))) } catch { return (id, .failure(error)) }
+                }
+            }
+            for await (id, result) in group {
+                switch result {
+                case .success(let r): rel[id] = r
+                case .failure(let e): relErrors[id] = e.localizedDescription
+                }
+            }
+        }
+        releases = rel
+        releaseErrors = relErrors
         var s: [String: AppStatus] = [:]
         for a in catalog.allApps {
-            if a.cask != nil && !brewInstalled {
+            if a.github != nil {
+                s[a.id] = Homebrew.githubStatus(of: a, release: rel[a.id])
+            } else if a.cask != nil && !brewInstalled {
                 // Sin Homebrew solo se puede saber si la app está en /Applications.
                 s[a.id] = .notInstalled
             } else {
@@ -98,7 +132,7 @@ final class AppsModel {
 
     func installSelected() {
         guard let catalog, !isRunning else { return }
-        let apps = catalog.allApps.filter { selected.contains($0.id) && $0.cask != nil }
+        let apps = catalog.allApps.filter { selected.contains($0.id) && $0.isInstallable }
         let direct = apps.filter { !needsAdmin($0) }
         let admin = apps.filter { needsAdmin($0) }
         if !admin.isEmpty {
@@ -110,12 +144,11 @@ final class AppsModel {
             if !admin.isEmpty { banner = .init(text: adminNote(admin), isError: false) }
             return
         }
-        runJobs(direct.map { a in (L("Instalando \(a.name)"), { await Homebrew.install(a.cask!, onLine: $0) }) },
-                note: admin.isEmpty ? nil : adminNote(admin))
+        runJobs(direct.map { installJob($0) }, note: admin.isEmpty ? nil : adminNote(admin))
     }
 
     func upgrade(_ apps: [AppEntry]) {
-        let list = apps.filter { $0.cask != nil }
+        let list = apps.filter(\.isInstallable)
         let admin = list.filter { needsAdmin($0) }
         if !admin.isEmpty {
             Homebrew.openInTerminal(admin.compactMap(\.cask).map { ["upgrade", "--cask", "--greedy-auto-updates", $0] },
@@ -123,10 +156,32 @@ final class AppsModel {
         }
         let direct = list.filter { !needsAdmin($0) }
         guard !direct.isEmpty else { return }
-        runJobs(direct.map { a in (L("Actualizando \(a.name)"), { await Homebrew.upgrade(a.cask!, onLine: $0) }) }, note: nil)
+        runJobs(direct.map { a in
+            if a.github != nil { return githubJob(a, title: L("Actualizando \(a.name)")) }
+            return (L("Actualizando \(a.name)"), { await Homebrew.upgrade(a.cask!, onLine: $0) })
+        }, note: nil)
+    }
+
+    /// Instalar con Homebrew o, si es de GitHub, descargando su última release.
+    private func installJob(_ a: AppEntry) -> Job {
+        if a.github != nil { return githubJob(a, title: L("Instalando \(a.name)")) }
+        return (L("Instalando \(a.name)"), { await Homebrew.install(a.cask!, onLine: $0) })
+    }
+
+    private func githubJob(_ a: AppEntry, title: String) -> Job {
+        let release = releases[a.id], appName = a.appName ?? a.name + ".app", bundleId = a.bundleId ?? ""
+        return (title, { onLine in
+            guard let release else { return Homebrew.RunResult(status: 1, output: L("No hay ninguna versión publicada en GitHub.")) }
+            return await release.install(appName: appName, bundleId: bundleId, onLine: onLine)
+        })
     }
 
     func uninstall(_ a: AppEntry) {
+        if a.github != nil {
+            let appName = a.appName ?? a.name + ".app", bundleId = a.bundleId ?? ""
+            runJobs([(L("Desinstalando \(a.name)"), { await GitHubRelease.uninstall(appName: appName, bundleId: bundleId, onLine: $0) })], note: nil)
+            return
+        }
         guard let token = a.cask else { return }
         if needsAdmin(a) {
             Homebrew.openInTerminal([["uninstall", "--cask", token]], title: L("MacOSUtil: desinstalando \(a.name)"))
@@ -233,7 +288,7 @@ final class AppsModel {
     /// Instala un lote y espera a que termine (lo usa el asistente). Las que piden contraseña van a Terminal.
     func install(_ apps: [AppEntry]) async -> InstallOutcome {
         var outcome = InstallOutcome()
-        let list = apps.filter { $0.cask != nil && !status($0).isInstalled }
+        let list = apps.filter { $0.isInstallable && !status($0).isInstalled }
         let admin = list.filter { needsAdmin($0) }
         let direct = list.filter { !needsAdmin($0) }
         if !admin.isEmpty {
@@ -242,7 +297,7 @@ final class AppsModel {
             outcome.inTerminal = admin.map(\.name)
         }
         guard !direct.isEmpty, !isRunning else { return outcome }
-        let results = await executeJobs(direct.map { a in (L("Instalando \(a.name)"), { await Homebrew.install(a.cask!, onLine: $0) }) })
+        let results = await executeJobs(direct.map { installJob($0) })
         for (a, ok) in zip(direct, results) { if ok { outcome.installed.append(a.name) } else { outcome.failed.append(a.name) } }
         refresh()
         return outcome

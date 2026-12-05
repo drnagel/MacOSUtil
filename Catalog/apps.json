@@ -163,6 +163,14 @@
           "description": { "en": "Shows everything that runs at startup, to spot unwanted software.", "es": "Muestra todo lo que se ejecuta al arrancar el Mac, para detectar software no deseado." }
         },
         {
+          "name": "DiskInfoMac",
+          "github": "drnagel/DiskInfoMac",
+          "appName": "DiskInfoMac.app",
+          "bundleId": "io.github.drnagel.DiskInfoMac",
+          "description": { "en": "Disk health at a glance: S.M.A.R.T. and NVMe data, temperature and wear, in the style of CrystalDiskInfo. Free and open source.", "es": "La salud de tus discos de un vistazo: datos S.M.A.R.T. y NVMe, temperatura y desgaste, al estilo de CrystalDiskInfo. Gratis y de código abierto." },
+          "homepage": "https://github.com/drnagel/DiskInfoMac"
+        },
+        {
           "name": "Macs Fan Control",
           "cask": "macs-fan-control",
           "description": { "en": "Shows fan speeds and temperatures, and lets you set a fixed speed or one that rises with a sensor's temperature.", "es": "Muestra la velocidad de los ventiladores y las temperaturas, y deja fijar una velocidad o que suba según la temperatura de un sensor." },

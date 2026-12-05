@@ -80,7 +80,7 @@ final class WizardModel: Identifiable {
     }
 
     func isInstallable(_ a: AppEntry) -> Bool {
-        a.cask != nil && root.apps.brewInstalled && root.apps.status(a) == .notInstalled && root.apps.requiredMacOS(a) == nil
+        a.isInstallable && (a.github != nil || root.apps.brewInstalled) && root.apps.status(a) == .notInstalled && root.apps.requiredMacOS(a) == nil
     }
 
     var restarts: [String] {
