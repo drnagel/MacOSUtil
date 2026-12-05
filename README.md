@@ -82,7 +82,7 @@ MacOSUtil is a Swift package; you only need the Xcode Command Line Tools.
 git clone https://github.com/drnagel/MacOSUtil.git
 cd MacOSUtil
 Scripts/build.sh --run        # build build/MacOSUtil.app and open it
-Scripts/build.sh --install    # or copy it to /Applications
+Scripts/build.sh --install    # or move it to /Applications
 ```
 
 `build.sh` signs the app with a local certificate if you have one (set `MACOSUTIL_SIGN_ID`), or ad-hoc otherwise.
@@ -90,7 +90,7 @@ Scripts/build.sh --install    # or copy it to /Applications
 Run the self-test to check everything against your Mac without changing anything permanent:
 
 ```bash
-build/MacOSUtil.app/Contents/MacOS/MacOSUtil --selftest
+build/MacOSUtil.app/Contents/MacOS/MacOSUtil --selftest   # after --install: /Applications/MacOSUtil.app/…
 ```
 
 ## The catalog

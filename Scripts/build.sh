@@ -77,16 +77,15 @@ fi
 codesign --force --deep --sign "$SIGN_ID" "$APP" >/dev/null
 echo "✓ ${APP} (firma: ${SIGN_LABEL})"
 
-# La copia de build/ es solo un paso intermedio: se quita del registro de apps de macOS para que el buscador
-# (Launchpad / Apps) no muestre MacOSUtil dos veces. Si se abre con --run sin --install, se vuelve a registrar.
-LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-[[ -x "$LSREGISTER" ]] && "$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
-
 if [[ " $* " == *" --install "* ]]; then
   echo "→ Instalando en /Applications"
   pkill -x "$APP_NAME" 2>/dev/null || true
   rm -rf "/Applications/${APP_NAME}.app"
-  cp -R "$APP" /Applications/
+  # Se mueve, no se copia: si queda una copia en build/, Spotlight la encuentra y el buscador de apps
+  # muestra MacOSUtil dos veces.
+  LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+  [[ -x "$LSREGISTER" ]] && "$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
+  mv "$APP" /Applications/
   APP="/Applications/${APP_NAME}.app"
   echo "✓ Instalada en $APP"
 fi
