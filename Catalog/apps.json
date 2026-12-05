@@ -171,6 +171,14 @@
           "homepage": "https://github.com/drnagel/DiskInfoMac"
         },
         {
+          "name": "DiskMark",
+          "github": "drnagel/DiskMark",
+          "appName": "DiskMark.app",
+          "bundleId": "io.github.drnagel.DiskMark",
+          "description": { "en": "Measures your disks' sequential and random read and write speed, in the style of CrystalDiskMark. Free and open source.", "es": "Mide la velocidad de lectura y escritura secuencial y aleatoria de tus discos, al estilo de CrystalDiskMark. Gratis y de código abierto." },
+          "homepage": "https://github.com/drnagel/DiskMark"
+        },
+        {
           "name": "Macs Fan Control",
           "cask": "macs-fan-control",
           "description": { "en": "Shows fan speeds and temperatures, and lets you set a fixed speed or one that rises with a sensor's temperature.", "es": "Muestra la velocidad de los ventiladores y las temperaturas, y deja fijar una velocidad o que suba según la temperatura de un sensor." },
