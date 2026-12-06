@@ -163,12 +163,12 @@
           "description": { "en": "Shows everything that runs at startup, to spot unwanted software.", "es": "Muestra todo lo que se ejecuta al arrancar el Mac, para detectar software no deseado." }
         },
         {
-          "name": "DiskInfoMac",
-          "github": "drnagel/DiskInfoMac",
-          "appName": "DiskInfoMac.app",
-          "bundleId": "io.github.drnagel.DiskInfoMac",
+          "name": "DiskInfo",
+          "github": "drnagel/DiskInfo",
+          "appName": "DiskInfo.app",
+          "bundleId": "io.github.drnagel.DiskInfo",
           "description": { "en": "Disk health at a glance: S.M.A.R.T. and NVMe data, temperature and wear, in the style of CrystalDiskInfo. Free and open source.", "es": "La salud de tus discos de un vistazo: datos S.M.A.R.T. y NVMe, temperatura y desgaste, al estilo de CrystalDiskInfo. Gratis y de código abierto." },
-          "homepage": "https://github.com/drnagel/DiskInfoMac"
+          "homepage": "https://github.com/drnagel/DiskInfo"
         },
         {
           "name": "DiskMark",
