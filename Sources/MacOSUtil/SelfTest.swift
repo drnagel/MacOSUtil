@@ -325,7 +325,7 @@ enum SelfTest {
         let releaseJSON = #"{"tag_name":"v0.3.0","html_url":"https://github.com/o/r/releases/tag/v0.3.0","assets":[{"name":"notes.txt","browser_download_url":"https://github.com/o/r/releases/download/v0.3.0/notes.txt"},{"name":"App-0.3.0.zip","browser_download_url":"https://github.com/o/r/releases/download/v0.3.0/App-0.3.0.zip","digest":"sha256:ABCD"}]}"#
         let rel = try? GitHubRelease.parse(Data(releaseJSON.utf8))
         check(rel?.version == "0.3.0" && rel?.assetName == "App-0.3.0.zip" && rel?.sha256 == "abcd"
-              && GitHubRelease.isValidRepo("drnagel/DiskInfoMac") && !GitHubRelease.isValidRepo("a/b/c") && !GitHubRelease.isValidRepo("../x"),
+              && GitHubRelease.isValidRepo("drnagel/DiskInfo") && !GitHubRelease.isValidRepo("a/b/c") && !GitHubRelease.isValidRepo("../x"),
               "apps de GitHub: lee la última release y valida el repositorio")
         // Leer la versión de una .app debe ver los cambios en disco (Bundle(path:) se queda con la primera lectura).
         let fakeApp = FileManager.default.temporaryDirectory.appendingPathComponent("MacOSUtil-selftest-\(UUID().uuidString).app")

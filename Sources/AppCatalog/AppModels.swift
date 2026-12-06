@@ -33,7 +33,7 @@ public struct AppEntry: Codable, Identifiable, Hashable, Sendable {
     public let cask: String?
     /// Id numérico de la Mac App Store (p. ej. "937984704").
     public let appStore: String?
-    /// Repositorio de GitHub «dueño/nombre» cuyas releases publican la app en un .zip (p. ej. "drnagel/DiskInfoMac").
+    /// Repositorio de GitHub «dueño/nombre» cuyas releases publican la app en un .zip (p. ej. "drnagel/DiskInfo").
     public let github: String?
     /// Identificador del bundle que debe tener la app descargada de GitHub; si no coincide, no se instala.
     public let bundleId: String?
