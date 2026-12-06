@@ -74,6 +74,12 @@ MacOSUtil turns all of that into a clear, reversible checklist:
 - Apple silicon or Intel
 - [Homebrew](https://brew.sh) for installing apps (optional — everything else works without it)
 
+## Download
+
+Get `MacOSUtil-X.Y.Z.dmg` from the [latest release](https://github.com/drnagel/MacOSUtil/releases/latest), open it and drag MacOSUtil to Applications.
+
+The app is not notarized by Apple, so the first time macOS says it can't verify it. Open it once, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ## Build & run
 
 MacOSUtil is a Swift package; you only need the Xcode Command Line Tools.
@@ -86,6 +92,8 @@ Scripts/build.sh --install    # or move it to /Applications
 ```
 
 `build.sh` signs the app with a local certificate if you have one (set `MACOSUTIL_SIGN_ID`), or ad-hoc otherwise.
+
+`Scripts/release.sh` builds a universal (Apple silicon + Intel), ad-hoc signed app into `dist-release/MacOSUtil-X.Y.Z.dmg`; `--publish` also creates the `vX.Y.Z` GitHub release with the DMG and its SHA-256. The version is `VERSION` in `Scripts/build.sh`.
 
 Run the self-test to check everything against your Mac without changing anything permanent:
 

@@ -19,6 +19,16 @@ echo "→ Compilando (release)…"
 swift build "${SWIFT_FLAGS[@]}"
 BIN="$(swift build "${SWIFT_FLAGS[@]}" --show-bin-path)/${APP_NAME}"
 
+# MACOSUTIL_UNIVERSAL=1: binario para Apple silicon e Intel (lo usa Scripts/release.sh).
+if [[ "${MACOSUTIL_UNIVERSAL:-}" == 1 ]]; then
+  echo "→ Compilando para Apple silicon e Intel"
+  UNIVERSAL=(-c release --arch arm64 --arch x86_64)
+  swift build "${UNIVERSAL[@]}"
+  BIN="$(swift build "${UNIVERSAL[@]}" --show-bin-path)/${APP_NAME}"
+  ARCHS="$(lipo -archs "$BIN")"
+  [[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "✗ El binario no es universal: $ARCHS"; exit 1; }
+fi
+
 echo "→ Empaquetando ${APP}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

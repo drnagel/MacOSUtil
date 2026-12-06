@@ -8,3 +8,4 @@ build/
 
 # Plan de trabajo: solo en local
 PLAN.md
+dist-release/
