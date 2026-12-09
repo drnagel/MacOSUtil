@@ -2,14 +2,16 @@ import Foundation
 import AppKit
 import CryptoKit
 
-/// Apps que se publican como releases de GitHub (un .zip con la .app dentro), sin pasar por Homebrew.
+/// Apps que se publican como releases de GitHub (un .zip o un .dmg con la .app dentro), sin pasar por Homebrew.
 ///
 /// Lo que tiene que publicar el repositorio:
 /// - una release normal (ni borrador ni pre-release), con la etiqueta `vX.Y.Z` o `X.Y.Z`;
-/// - un único asset `.zip` con la `.app` en la raíz (`ditto -c -k --keepParent App.app App-X.Y.Z.zip`);
+/// - un asset `.zip` (`ditto -c -k --keepParent App.app App-X.Y.Z.zip`) o `.dmg` con la `.app` en la raíz;
+///   si hay archivos para otros sistemas o arquitecturas, el nombre debe decirlo (`macos`, `windows`, `linux`,
+///   `arm64`, `x86_64`…) para que se elija el de este Mac (ver `pickAsset`);
 /// - la misma versión en `CFBundleShortVersionString` y el mismo `CFBundleIdentifier` que el catálogo.
 ///
-/// MacOSUtil descarga el .zip, comprueba su SHA-256 con el que da GitHub, que el bundle sea el esperado y su firma,
+/// MacOSUtil descarga el archivo, comprueba su SHA-256 con el que da GitHub, que el bundle sea el esperado y su firma,
 /// y la deja en /Applications. Al descargarse desde aquí no lleva la marca de cuarentena, así que una app firmada
 /// ad hoc (sin notarizar) se abre sin el aviso de Gatekeeper.
 public struct GitHubRelease: Sendable, Equatable {
@@ -40,7 +42,7 @@ public struct GitHubRelease: Sendable, Equatable {
         public var errorDescription: String? {
             switch self {
             case .noRelease: L("El repositorio todavía no ha publicado ninguna versión.")
-            case .noZip: L("La última versión no incluye un archivo .zip con la app.")
+            case .noZip: L("La última versión no incluye un .zip ni un .dmg con la app para este Mac.")
             case .http(let code): L("GitHub respondió con el error \(code).")
             case .invalid: L("La respuesta de GitHub no se pudo leer.")
             }
@@ -61,11 +63,12 @@ public struct GitHubRelease: Sendable, Equatable {
         return try parse(data)
     }
 
-    public static func parse(_ data: Data) throws -> GitHubRelease {
+    public static func parse(_ data: Data, arm64: Bool = isARM64) throws -> GitHubRelease {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let tag = root["tag_name"] as? String else { throw CheckError.invalid }
         let assets = root["assets"] as? [[String: Any]] ?? []
-        guard let zip = assets.first(where: { ($0["name"] as? String)?.lowercased().hasSuffix(".zip") == true }),
+        guard let index = pickAsset(assets.map { $0["name"] as? String ?? "" }, arm64: arm64),
+              case let zip = assets[index],
               let name = zip["name"] as? String,
               let link = zip["browser_download_url"] as? String, let assetURL = URL(string: link),
               assetURL.scheme == "https", assetURL.host == "github.com"
@@ -76,6 +79,38 @@ public struct GitHubRelease: Sendable, Equatable {
         let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
         return GitHubRelease(tag: tag, version: version, assetName: name, assetURL: assetURL, sha256: digest,
                              pageURL: (root["html_url"] as? String).flatMap(URL.init(string:)))
+    }
+
+    #if arch(arm64)
+    public static let isARM64 = true
+    #else
+    public static let isARM64 = false
+    #endif
+
+    /// Elige el archivo para este Mac entre los de la release: solo `.zip` o `.dmg`, nunca los marcados para
+    /// Windows o Linux, ni uno solo para Apple Silicon en un Mac Intel. Prefiere los marcados para macOS, los de la
+    /// arquitectura de este Mac o universales, y a igualdad, el .zip y luego el primero de la lista.
+    public static func pickAsset(_ names: [String], arm64: Bool) -> Int? {
+        let other: Set = ["windows", "win", "win32", "win64", "linux", "appimage", "exe", "msi", "deb", "rpm"]
+        let mac: Set = ["macos", "mac", "osx", "darwin", "apple"]
+        let arm: Set = ["arm64", "aarch64", "applesilicon"]
+        let intel: Set = ["x86_64", "x64", "amd64", "intel", "x86"]
+        var best: (index: Int, score: Int)?
+        for (i, name) in names.enumerated() {
+            let lower = name.lowercased()
+            let isZip = lower.hasSuffix(".zip")
+            guard isZip || lower.hasSuffix(".dmg") else { continue }
+            let tokens = Set(lower.dropLast(4).split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "_") }).map(String.init))
+            guard tokens.isDisjoint(with: other) else { continue }
+            let forARM = !tokens.isDisjoint(with: arm), forIntel = !tokens.isDisjoint(with: intel)
+            if forARM && !forIntel && !arm64 { continue }
+            var score = isZip ? 1 : 0
+            if !tokens.isDisjoint(with: mac) { score += 8 }
+            if tokens.contains("universal") || (forARM && forIntel) || (arm64 ? forARM : forIntel) { score += 4 }
+            else if !forARM && !forIntel { score += 2 }
+            if best == nil || score > best!.score { best = (i, score) }
+        }
+        return best?.index
     }
 
     // MARK: Instalar, actualizar y desinstalar
@@ -96,7 +131,8 @@ public struct GitHubRelease: Sendable, Equatable {
 
         // 1. Descargar
         onLine(L("Descargando \(assetName)…"))
-        let zip = work.appendingPathComponent("download.zip")
+        let isDMG = assetName.lowercased().hasSuffix(".dmg")
+        let zip = work.appendingPathComponent(isDMG ? "download.dmg" : "download.zip")
         do {
             var request = URLRequest(url: assetURL, timeoutInterval: 120)
             request.setValue("MacOSUtil", forHTTPHeaderField: "User-Agent")
@@ -118,13 +154,24 @@ public struct GitHubRelease: Sendable, Equatable {
             onLine(L("GitHub no da el SHA-256 de este archivo: se omite esa comprobación."))
         }
 
-        // 3. Descomprimir y comprobar la app
+        // 3. Descomprimir (o montar el .dmg y copiar la app) y comprobarla
         let unpacked = work.appendingPathComponent("unpacked", isDirectory: true)
-        let unzip = Self.tool("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
-        guard unzip.ok else { return fail(L("No se pudo descomprimir: \(unzip.output)")) }
+        if isDMG {
+            let mount = work.appendingPathComponent("mnt", isDirectory: true)
+            let attach = Self.tool("/usr/bin/hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path, zip.path])
+            guard attach.ok else { return fail(L("No se pudo abrir el .dmg: \(attach.output)")) }
+            let copy = Self.tool("/usr/bin/ditto", [mount.appendingPathComponent(appName).path, unpacked.appendingPathComponent(appName).path])
+            if !Self.tool("/usr/bin/hdiutil", ["detach", mount.path]).ok {
+                _ = Self.tool("/usr/bin/hdiutil", ["detach", "-force", mount.path])
+            }
+            guard copy.ok else { return fail(L("El .dmg no contiene \(appName) en la raíz.")) }
+        } else {
+            let unzip = Self.tool("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
+            guard unzip.ok else { return fail(L("No se pudo descomprimir: \(unzip.output)")) }
+        }
         let app = unpacked.appendingPathComponent(appName)
         guard let info = Homebrew.infoPlist(at: app.path) else {
-            return fail(L("El .zip no contiene \(appName) en la raíz."))
+            return fail(L("La descarga no contiene \(appName) en la raíz."))
         }
         guard info["CFBundleIdentifier"] as? String == bundleId else {
             return fail(L("La app descargada no es la esperada (identificador \(info["CFBundleIdentifier"] as? String ?? "?")).") )
@@ -133,7 +180,7 @@ public struct GitHubRelease: Sendable, Equatable {
         guard sign.ok else { return fail(L("La firma de la app no es válida: \(sign.output)")) }
         let got = info["CFBundleShortVersionString"] as? String ?? "?"
         if got != version { onLine(L("Aviso: la release es la \(version) pero la app dice ser la \(got).")) }
-        // Por si el .zip se hubiera hecho desde una copia descargada con navegador.
+        // Por si el archivo se hubiera hecho desde una copia descargada con navegador.
         _ = Self.tool("/usr/bin/xattr", ["-dr", "com.apple.quarantine", app.path])
 
         // 4. Ponerla en /Applications (la anterior va a la Papelera)

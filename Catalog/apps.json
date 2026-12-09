@@ -130,6 +130,14 @@
           "homepage": "https://www.stremio.com"
         },
         {
+          "name": "Rustream Player",
+          "github": "drnagel/rustream-player",
+          "appName": "Rustream Player.app",
+          "bundleId": "io.github.drnagel.rustream-player",
+          "description": { "en": "Lightweight player written in Rust that works with Stremio add-ons: catalogs, sources and subtitles, played with mpv inside the window. Apple silicon only. Free and open source.", "es": "Reproductor ligero escrito en Rust y compatible con los complementos de Stremio: catálogos, fuentes y subtítulos, con mpv dentro de la ventana. Solo para Apple silicon. Gratis y de código abierto." },
+          "homepage": "https://github.com/drnagel/rustream-player"
+        },
+        {
           "name": "GameHub",
           "description": { "en": "Runs Windows and Steam games on Apple silicon Macs through a compatibility layer.", "es": "Ejecuta juegos de Windows y de Steam en Macs con Apple silicon mediante una capa de compatibilidad." },
           "cask": "gamehub",

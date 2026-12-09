@@ -327,6 +327,12 @@ enum SelfTest {
         check(rel?.version == "0.3.0" && rel?.assetName == "App-0.3.0.zip" && rel?.sha256 == "abcd"
               && GitHubRelease.isValidRepo("drnagel/DiskInfo") && !GitHubRelease.isValidRepo("a/b/c") && !GitHubRelease.isValidRepo("../x"),
               "apps de GitHub: lee la última release y valida el repositorio")
+        let multi = ["App-1.0-linux-x86_64.AppImage", "App-1.0-windows-x64-portable.zip", "App-1.0-macos-arm64.dmg", "App-1.0-windows-x64-setup.exe"]
+        check(GitHubRelease.pickAsset(multi, arm64: true) == 2 && GitHubRelease.pickAsset(multi, arm64: false) == nil
+              && GitHubRelease.pickAsset(["App-mac-x86_64.zip", "App-mac-arm64.zip"], arm64: false) == 0
+              && GitHubRelease.pickAsset(["App.dmg", "App.zip"], arm64: true) == 1
+              && GitHubRelease.pickAsset(["App-universal.dmg", "App-windows.zip"], arm64: false) == 0,
+              "apps de GitHub: elige el .zip o .dmg de este Mac y descarta los de Windows y Linux")
         // Leer la versión de una .app debe ver los cambios en disco (Bundle(path:) se queda con la primera lectura).
         let fakeApp = FileManager.default.temporaryDirectory.appendingPathComponent("MacOSUtil-selftest-\(UUID().uuidString).app")
         func writeVersion(_ v: String) {
