@@ -66,7 +66,7 @@ MacOSUtil turns all of that into a clear, reversible checklist:
 - **Originals are always saved.** Before writing a preference, MacOSUtil records its current value in `~/Library/Application Support/MacOSUtil/`. *Restore All* puts every one back.
 - **Administrator actions are a closed list.** Disabling a system daemon, changing `pmset` values or Spotlight indexing runs through a small set of validated commands. Apple services, paths outside `/Library/LaunchDaemons` and out-of-range values are rejected before macOS even asks for your password.
 - **The catalog is signed.** Catalog updates are downloaded only when you ask, and only accepted if they carry a valid Ed25519 signature, a newer version number and pass the same validation as the built-in catalog.
-- **No telemetry.** The app talks to the network only when Homebrew installs something or when you check for catalog updates.
+- **No telemetry.** The app talks to the network only to look up and install apps (Homebrew and GitHub releases), to download catalog updates when you ask, and once a day to ask GitHub whether there is a newer MacOSUtil. That daily check only tells you — it never downloads or installs anything — and you can turn it off in Settings (⌘,).
 
 ## Requirements
 
@@ -138,7 +138,7 @@ MacOSUtil leaves disk analysis and cleanup to **DiskTree**, a separate disk spac
 
 ## Roadmap
 
-- [ ] Menu bar widget with memory, CPU and disk
+- [x] Menu bar widget with memory, CPU and disk
 - [ ] More settings and apps in the catalog
 - [ ] More languages
 

@@ -25,6 +25,7 @@ final class AppModel {
     let power = PowerModel()
     let spotlight = SpotlightModel()
     let health = HealthModel()
+    let update = AppUpdateModel()
     private(set) var catalog: Catalog?
     private(set) var loadError: String?
     private(set) var statuses: [String: TweakStatus] = [:]
@@ -53,6 +54,7 @@ final class AppModel {
 
     struct Banner: Identifiable {
         let id = UUID()
+        var title: String?
         let text: String
         let isError: Bool
     }
@@ -71,6 +73,22 @@ final class AppModel {
                     banner = Banner(text: L("Catálogo actualizado a la versión \(v)."), isError: false)
                 case .upToDate(let v):
                     banner = Banner(text: L("El catálogo ya está al día (versión \(v))."), isError: false)
+                }
+            } catch {
+                banner = Banner(text: error.localizedDescription, isError: true)
+            }
+        }
+    }
+
+    /// «Buscar actualizaciones de MacOSUtil…»: a diferencia de la comprobación diaria, siempre dice el resultado.
+    func checkAppUpdate() {
+        Task {
+            do {
+                switch try await update.check() {
+                case .available(let v):
+                    banner = Banner(title: L("Versión nueva"), text: L("MacOSUtil \(v) está disponible. Descárgala con el botón de la barra lateral."), isError: false)
+                case .upToDate(let v):
+                    banner = Banner(text: L("Tienes la última versión de MacOSUtil (\(v))."), isError: false)
                 }
             } catch {
                 banner = Banner(text: error.localizedDescription, isError: true)

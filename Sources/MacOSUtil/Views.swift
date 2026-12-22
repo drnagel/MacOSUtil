@@ -70,7 +70,7 @@ struct RootView: View {
             }
         }
         .alert(item: Binding(get: { app.currentBanner }, set: { if $0 == nil { app.dismissBanner() } })) { b in
-            Alert(title: Text(b.isError ? L("Hubo problemas") : L("Listo")), message: Text(b.text))
+            Alert(title: Text(b.title ?? (b.isError ? L("Hubo problemas") : L("Listo"))), message: Text(b.text))
         }
     }
 }
@@ -100,6 +100,19 @@ struct Sidebar: View {
                     .tag(SidebarItem.startup)
                 Label("Energía", systemImage: "bolt").tag(SidebarItem.power)
                 Label("Espacio en disco", systemImage: "internaldrive").tag(SidebarItem.disk)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let v = app.update.available {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("MacOSUtil \(v) disponible", systemImage: "arrow.down.circle.fill").font(.callout.weight(.semibold))
+                    Button("Descargar…") { app.update.openDownloadPage() }.controlSize(.small)
+                        .help("Abre la página de la última versión en GitHub")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                .padding(10)
             }
         }
     }

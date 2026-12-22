@@ -135,6 +135,14 @@ struct MenuBarPanel: View {
                 if let s { Text("de \(WidgetFormat.disk(s.diskTotal))").font(.caption).foregroundStyle(.secondary) }
             }
 
+            if let v = app.update.available {
+                HStack {
+                    Label("MacOSUtil \(v) disponible", systemImage: "arrow.down.circle.fill").font(.subheadline)
+                    Spacer()
+                    Button("Descargar…") { app.update.openDownloadPage() }.controlSize(.small)
+                }
+            }
+
             Divider()
 
             HStack {
@@ -150,9 +158,16 @@ struct MenuBarPanel: View {
                 }
                 .fixedSize()
                 Spacer()
-                Button("Ocultar widget") { isShown = false }.controlSize(.small)
             }
             .font(.caption)
+
+            // Sin icono en el Dock no hay menú de la app: salir tiene que poder hacerse desde aquí.
+            HStack {
+                Button("Ocultar widget") { isShown = false }
+                Spacer()
+                Button("Salir de MacOSUtil") { NSApp.terminate(nil) }
+            }
+            .controlSize(.small)
         }
         .padding(14)
         .frame(width: 320)

@@ -31,7 +31,11 @@ echo "✓ ${DMG} · $(du -h "$DMG" | cut -f1) · SHA-256 $(cut -d' ' -f1 "${DMG}
 
 if [[ " $* " == *" --publish "* ]]; then
   echo "→ Publicando ${TAG} en GitHub"
+  # Novedades (en inglés, como el resto): docs/release-notes/X.Y.Z.md, si existe.
+  NEWS="docs/release-notes/${VERSION}.md"
   gh release create "$TAG" "$DMG" "${DMG}.sha256" --target "$(git rev-parse HEAD)" --title "MacOSUtil ${VERSION}" --notes-file - <<NOTES
+$([[ -f "$NEWS" ]] && cat "$NEWS")
+
 Universal app (Apple silicon and Intel), macOS 15 or later.
 
 **Install:** open \`MacOSUtil-${VERSION}.dmg\` and drag MacOSUtil to Applications.

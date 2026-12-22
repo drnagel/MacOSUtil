@@ -333,6 +333,14 @@ enum SelfTest {
               && GitHubRelease.pickAsset(["App.dmg", "App.zip"], arm64: true) == 1
               && GitHubRelease.pickAsset(["App-universal.dmg", "App-windows.zip"], arm64: false) == 0,
               "apps de GitHub: elige el .zip o .dmg de este Mac y descarta los de Windows y Linux")
+        let today = Date()
+        check(AppUpdateModel.newer("0.1.1", than: "0.1.0") == "0.1.1" && AppUpdateModel.newer("0.1.1", than: "0.1.1") == nil
+              && AppUpdateModel.newer("0.1.0", than: "0.1.1") == nil && AppUpdateModel.newer("beta", than: "0.1.0") == nil
+              && AppUpdateModel.isDue(last: nil, now: today) && !AppUpdateModel.isDue(last: today.addingTimeInterval(-3600), now: today)
+              && AppUpdateModel.isDue(last: today.addingTimeInterval(-90_000), now: today) && AppUpdateModel.isDue(last: today.addingTimeInterval(3600), now: today),
+              "versión nueva de MacOSUtil: avisa solo si es posterior y una vez al día")
+        check(CloseAction.quits(widgetShown: false, action: .keepInMenuBar) && CloseAction.quits(widgetShown: true, action: .quit)
+              && !CloseAction.quits(widgetShown: true, action: .keepInMenuBar), "botón rojo: sale o sigue en la barra de menús según el ajuste")
         // Leer la versión de una .app debe ver los cambios en disco (Bundle(path:) se queda con la primera lectura).
         let fakeApp = FileManager.default.temporaryDirectory.appendingPathComponent("MacOSUtil-selftest-\(UUID().uuidString).app")
         func writeVersion(_ v: String) {

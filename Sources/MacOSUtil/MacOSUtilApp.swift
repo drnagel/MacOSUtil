@@ -7,8 +7,9 @@ struct MacOSUtilApp: App {
     @State private var app: AppModel
     @State private var monitor = MonitorModel.shared
     /// Widget de la barra de menús (CPU, memoria y disco). Activado por defecto.
-    @AppStorage("showMenuBarWidget") private var showWidget = true
+    @AppStorage(CloseAction.widgetKey) private var showWidget = true
     @AppStorage("menuBarLabel") private var labelMode: MenuBarLabelMode = .cpuAndMemory
+    @Environment(\.openWindow) private var openWindow
 
     init() {
         // Modo diagnóstico sin interfaz: `MacOSUtil --selftest`
@@ -31,6 +32,9 @@ struct MacOSUtilApp: App {
         .defaultSize(width: 1040, height: 720)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .appInfo) {
+                Button("Buscar actualizaciones de MacOSUtil…") { app.checkAppUpdate() }
+            }
             CommandMenu("Configuración") {
                 Button("Asistente de configuración…") { app.openWizard() }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()
@@ -57,6 +61,15 @@ struct MacOSUtilApp: App {
             MenuBarLabel(monitor: monitor, mode: labelMode)
         }
         .menuBarExtraStyle(.window)
+        // Si se quita el widget con la ventana cerrada, la app quedaría abierta sin nada a la vista.
+        .onChange(of: showWidget) { _, shown in
+            guard !shown, !AppDelegate.hasOpenWindow else { return }
+            openWindow(id: "main")
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+
+        Settings { SettingsView() }
     }
 }
 
@@ -64,7 +77,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        Task { @MainActor in MonitorModel.shared.start() }
+        Task { @MainActor in
+            MonitorModel.shared.start()
+            AppModel.shared.update.start()
+        }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(windowsChanged), name: NSWindow.willCloseNotification, object: nil)
+        center.addObserver(self, selector: #selector(windowsChanged), name: NSWindow.didBecomeMainNotification, object: nil)
         // F5 también vuelve a comprobar, como en Windows. Un menú solo admite un atajo (⌘R), así que se escucha aquí.
         // Sin Fn pulsado, F5 solo llega si en Ajustes de Teclado se usan F1, F2… como teclas de función estándar.
         f5Monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -78,8 +97,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var f5Monitor: Any?
 
-    /// Con el widget en la barra de menús, cerrar la ventana no cierra la app: se vuelve a abrir desde el widget.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !(UserDefaults.standard.object(forKey: "showMenuBarWidget") as? Bool ?? true)
+    /// ¿Hay alguna ventana normal abierta (también minimizada)? No cuenta el panel ni el icono de la barra de menús.
+    static var hasOpenWindow: Bool {
+        NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) && !($0 is NSPanel) }
     }
+
+    /// Cuando solo queda el widget, la app deja el Dock; vuelve al abrir una ventana.
+    @objc private func windowsChanged(_ notification: Notification) {
+        // En `willClose` la ventana todavía figura como visible: se mira en la siguiente vuelta.
+        DispatchQueue.main.async {
+            let policy: NSApplication.ActivationPolicy = Self.hasOpenWindow || CloseAction.quitsNow ? .regular : .accessory
+            guard NSApp.activationPolicy() != policy else { return }
+            NSApp.setActivationPolicy(policy)
+            if policy == .regular { NSApp.activate(ignoringOtherApps: true) }
+        }
+    }
+
+    /// Con el widget en la barra de menús, cerrar la ventana no cierra la app, salvo que se elija en Ajustes (⌘,).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { CloseAction.quitsNow }
 }
