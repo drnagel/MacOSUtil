@@ -114,6 +114,14 @@
           "description": { "en": "A modern video player that opens almost any format.", "es": "Reproductor de vídeo moderno que abre casi cualquier formato." }
         },
         {
+          "name": "RustyFiles",
+          "github": "gelenmedya/rustyfiles",
+          "appName": "rustyfiles.app",
+          "bundleId": "com.rustyfiles.mac",
+          "description": { "en": "A fast file manager written in Rust, an alternative to Finder: tabs, dual panes and archives that open like folders. In beta on the Mac; needs macOS 26 or later. Free and open source.", "es": "Gestor de archivos rápido escrito en Rust, alternativa al Finder: pestañas, doble panel y archivos comprimidos que se abren como carpetas. En beta para Mac; necesita macOS 26 o posterior. Gratis y de código abierto." },
+          "homepage": "https://rustyfiles.com"
+        },
+        {
           "name": "Keka",
           "cask": "keka",
           "description": { "en": "Compress and extract 7z, rar, zip and more.", "es": "Comprime y descomprime 7z, rar, zip y más." }
