@@ -45,7 +45,7 @@ struct MacOSUtilApp: App {
             }
             CommandMenu("Ajustes") {
                 Button("Volver a comprobar") { app.refreshAll() }.keyboardShortcut("r", modifiers: .command)
-                Button("Recargar catálogo") { app.load(); app.apps.load(); app.apps.refresh() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Recargar catálogo") { app.reloadCatalog(); app.apps.refresh() }.keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Buscar actualizaciones del catálogo…") { app.checkCatalogUpdate() }
                 Divider()
                 Button("Abrir DiskTree") { DiskTreeLink.open() }.disabled(DiskTreeLink.appURL == nil)
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         Task { @MainActor in
             MonitorModel.shared.start()
-            AppModel.shared.update.start()
+            AppModel.shared.startDailyChecks()
         }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(windowsChanged), name: NSWindow.willCloseNotification, object: nil)

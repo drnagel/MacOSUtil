@@ -17,7 +17,7 @@ struct AppsView: View {
                         .font(.uiCallout).foregroundStyle(.secondary)
                     HStack {
                         Button("Abrir la página del instalador") { NSWorkspace.shared.open(Homebrew.installerPage) }
-                        Button("Volver a comprobar") { model.refresh() }
+                        Button("Volver a comprobar") { root.refreshApps() }
                     }
                 }
             }
@@ -35,7 +35,7 @@ struct AppsView: View {
                                   systemImage: "checkmark.circle")
                         }
                         Spacer()
-                        Button("Volver a comprobar") { model.refresh() }.disabled(model.isChecking || model.isRunning)
+                        Button("Volver a comprobar") { root.refreshApps() }.disabled(model.isChecking || model.isRunning)
                     }
                 }
             }

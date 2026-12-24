@@ -18,7 +18,6 @@ final class AppUpdateModel {
     /// Versión publicada más nueva que esta, si la hay.
     private(set) var available: String?
     private(set) var isChecking = false
-    @ObservationIgnored private var timer: Timer?
 
     /// nil al ejecutar el binario suelto (sin .app): entonces no se comprueba nada.
     static var currentVersion: String? { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String }
@@ -38,17 +37,13 @@ final class AppUpdateModel {
         return last > now || now.timeIntervalSince(last) >= interval
     }
 
-    /// Al arrancar y después cada hora mira si ya pasó un día: la app puede llevar semanas en la barra de menús.
-    func start() {
-        guard timer == nil, let current = Self.currentVersion else { return }
+    /// Recupera el aviso de la última comprobación (lo llama `AppModel.startDailyChecks`).
+    func restoreLastSeen() {
+        guard let current = Self.currentVersion else { return }
         available = UserDefaults.standard.string(forKey: Self.latestSeenKey).flatMap { Self.newer($0, than: current) }
-        autoCheckIfDue()
-        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
-            Task { @MainActor in AppModel.shared.update.autoCheckIfDue() }
-        }
     }
 
-    private func autoCheckIfDue() {
+    func autoCheckIfDue() {
         let last = UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date
         guard Self.autoCheck, !isChecking, Self.isDue(last: last, now: Date()) else { return }
         Task { _ = try? await check() }   // sin conexión no se molesta: se reintenta más tarde

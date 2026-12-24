@@ -35,6 +35,16 @@ final class AppsModel {
         }
     }
 
+    /// Tras actualizar el catálogo: vuelve a leerlo y consulta el estado de las apps nuevas. Si nunca se consultó, ya
+    /// se hará al abrir la sección; si hay una consulta en marcha, usa la lista vieja y hay que repetirla al acabar.
+    func reload() {
+        load()
+        selected.formIntersection(catalog?.allApps.map(\.id) ?? [])
+        if isChecking { checkAgain = true } else if lastChecked != nil { refresh() }
+    }
+
+    @ObservationIgnored private var checkAgain = false
+
     // MARK: Estado
 
     func status(_ a: AppEntry) -> AppStatus { statuses[a.id] ?? .unknown }
@@ -126,6 +136,10 @@ final class AppsModel {
         selected = selected.filter { id in s[id] == .notInstalled }
         lastChecked = Date()
         isChecking = false
+        if checkAgain {
+            checkAgain = false
+            await refreshNow()
+        }
     }
 
     // MARK: Acciones

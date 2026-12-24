@@ -65,8 +65,8 @@ MacOSUtil turns all of that into a clear, reversible checklist:
 - **Declarative catalog.** Settings, apps and profiles live in plain JSON under [`Catalog/`](Catalog). A setting can only write preference values; it can never run a command. Links can only open System Settings panes.
 - **Originals are always saved.** Before writing a preference, MacOSUtil records its current value in `~/Library/Application Support/MacOSUtil/`. *Restore All* puts every one back.
 - **Administrator actions are a closed list.** Disabling a system daemon, changing `pmset` values or Spotlight indexing runs through a small set of validated commands. Apple services, paths outside `/Library/LaunchDaemons` and out-of-range values are rejected before macOS even asks for your password.
-- **The catalog is signed.** Catalog updates are downloaded only when you ask, and only accepted if they carry a valid Ed25519 signature, a newer version number and pass the same validation as the built-in catalog.
-- **No telemetry.** The app talks to the network only to look up and install apps (Homebrew and GitHub releases), to download catalog updates when you ask, and once a day to ask GitHub whether there is a newer MacOSUtil. That daily check only tells you — it never downloads or installs anything — and you can turn it off in Settings (⌘,).
+- **The catalog is signed.** The app looks for catalog updates once a day and when you refresh (⌘R), and only accepts them if they carry a valid Ed25519 signature, a newer version number and pass the same validation as the built-in catalog. A new catalog only changes the list: it never installs an app or changes a setting.
+- **No telemetry.** The app talks to the network only to look up and install apps (Homebrew and GitHub releases), to update the catalog, and once a day to ask GitHub whether there is a newer MacOSUtil (it only tells you; it never downloads or installs it). You can turn off the automatic catalog updates and the version check in Settings (⌘,).
 
 ## Requirements
 

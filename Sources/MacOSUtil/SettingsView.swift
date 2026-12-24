@@ -30,6 +30,7 @@ struct SettingsView: View {
     @AppStorage(CloseAction.widgetKey) private var showWidget = true
     @AppStorage(CloseAction.key) private var closeAction: CloseAction = .keepInMenuBar
     @AppStorage(AppUpdateModel.autoCheckKey) private var autoCheck = true
+    @AppStorage(AppModel.autoCatalogKey) private var autoCatalog = true
 
     var body: some View {
         Form {
@@ -43,6 +44,13 @@ struct SettingsView: View {
                 Text(showWidget
                      ? L("Si sigue en la barra de menús, el icono desaparece del Dock hasta que vuelvas a abrir la ventana.")
                      : L("Sin el widget, cerrar la ventana sale de MacOSUtil."))
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                Toggle("Actualizar el catálogo automáticamente", isOn: $autoCatalog)
+            } footer: {
+                Text("Busca apps y ajustes nuevos en la lista una vez al día y al volver a comprobar (⌘R). No instala apps ni cambia ajustes.")
                     .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

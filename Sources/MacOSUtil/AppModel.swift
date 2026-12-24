@@ -63,13 +63,66 @@ final class AppModel {
         load()
     }
 
+    // MARK: Catálogo
+
+    static let autoCatalogKey = "autoUpdateCatalog"
+    private static let lastCatalogCheckKey = "lastCatalogCheck"
+    static var autoCatalog: Bool { UserDefaults.standard.object(forKey: autoCatalogKey) as? Bool ?? true }
+    @ObservationIgnored private var isCheckingCatalog = false
+    @ObservationIgnored private var dailyTimer: Timer?
+
+    /// Comprobaciones diarias (catálogo y versión de MacOSUtil): al arrancar y, después, cada hora mira si ya pasó un
+    /// día, porque la app puede llevar semanas en la barra de menús. Con el binario suelto (sin .app) no hace nada.
+    func startDailyChecks() {
+        guard dailyTimer == nil, AppUpdateModel.currentVersion != nil else { return }
+        update.restoreLastSeen()
+        dailyChecks()
+        dailyTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
+            Task { @MainActor in AppModel.shared.dailyChecks() }
+        }
+    }
+
+    private func dailyChecks() {
+        update.autoCheckIfDue()
+        let last = UserDefaults.standard.object(forKey: Self.lastCatalogCheckKey) as? Date
+        if AppUpdateModel.isDue(last: last, now: Date()) { autoUpdateCatalog(announce: false) }
+    }
+
+    /// Actualiza el catálogo sin que se pida. No molesta si falla (se reintenta) y espera si hay algo a medias que use
+    /// el catálogo actual. `announce`: avisar si trajo uno nuevo.
+    private func autoUpdateCatalog(announce: Bool) {
+        guard Self.autoCatalog, !isCheckingCatalog, !isCatalogInUse else { return }
+        isCheckingCatalog = true
+        Task {
+            defer { isCheckingCatalog = false }
+            guard let outcome = try? await downloadCatalog(), case .updated(let v) = outcome, announce else { return }
+            banner = Banner(text: L("Catálogo actualizado a la versión \(v)."), isError: false)
+        }
+    }
+
+    private var isCatalogInUse: Bool { wizard != nil || isApplying || apps.isRunning }
+
+    private func downloadCatalog() async throws -> CatalogUpdater.Outcome {
+        let outcome = try await CatalogUpdater.check()
+        UserDefaults.standard.set(Date(), forKey: Self.lastCatalogCheckKey)
+        if case .updated = outcome { reloadCatalog() }
+        return outcome
+    }
+
+    /// Vuelve a leer el catálogo del disco. Las apps van primero: los perfiles se validan con su lista.
+    func reloadCatalog() {
+        apps.reload()
+        load()
+        let ids = tweakIDs
+        pending = pending.filter { ids.contains($0.key) }
+    }
+
     /// Descarga el catálogo firmado de GitHub y, si es más nuevo y válido, lo usa en lugar del incluido.
     func checkCatalogUpdate() {
         Task {
             do {
-                switch try await CatalogUpdater.check() {
+                switch try await downloadCatalog() {
                 case .updated(let v):
-                    load(); apps.load(); apps.refresh(); loadProfilesAgain()
                     banner = Banner(text: L("Catálogo actualizado a la versión \(v)."), isError: false)
                 case .upToDate(let v):
                     banner = Banner(text: L("El catálogo ya está al día (versión \(v))."), isError: false)
@@ -95,8 +148,6 @@ final class AppModel {
             }
         }
     }
-
-    private func loadProfilesAgain() { if let dir = Catalog.locate() { loadProfiles(from: dir) } }
 
     func load() {
         do {
@@ -132,9 +183,16 @@ final class AppModel {
         return Set(apps.catalog?.allApps.map(\.id) ?? file?.allApps.map(\.id) ?? [])
     }
 
-    /// «Volver a comprobar» (botón, ⌘R y F5): ajustes, apps, arranque, energía y estado del Mac.
+    /// «Volver a comprobar» (botón, ⌘R y F5): ajustes, apps, arranque, energía, estado del Mac y catálogo nuevo.
     func refreshAll() {
         refresh(); apps.refresh(); startup.refresh(); power.refresh(); health.refresh()
+        autoUpdateCatalog(announce: true)
+    }
+
+    /// «Volver a comprobar» de la sección Apps: solo las apps, y si hay apps nuevas en el catálogo.
+    func refreshApps() {
+        apps.refresh()
+        autoUpdateCatalog(announce: true)
     }
 
     func refresh() {

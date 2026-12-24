@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="MacOSUtil"
 BUNDLE_ID="local.macosutil.MacOSUtil"
-VERSION="0.1.1"
+VERSION="0.1.2"
 APP="build/${APP_NAME}.app"
 
 # El compilador deja en .build/loc los textos traducibles de cada archivo (.stringsdata); no se borra entre

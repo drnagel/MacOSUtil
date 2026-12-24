@@ -3,7 +3,7 @@ import TweakEngine
 
 /// Descarga el catálogo oficial firmado y lo instala en
 /// ~/Library/Application Support/MacOSUtil/Catalog si es válido y más nuevo que el que se usa ahora.
-/// Solo se conecta cuando se pide (menú «Buscar actualizaciones del catálogo»).
+/// La app lo llama desde el menú «Buscar actualizaciones del catálogo», al volver a comprobar y una vez al día.
 public enum CatalogUpdater {
     public enum Outcome: Equatable, Sendable {
         case updated(version: Int)
